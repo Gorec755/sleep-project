@@ -48,7 +48,9 @@
 <script>
     const SUPABASE_URL = 'https://dltknpobtepmejgvcqtz.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_vUTvW_zv7p2JINqY06Nx1w_YLrHtM7Q';
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const REDIRECT_IF_UNAUTH = true; // Поставьте false, если хотите открывать кабинет без входа для проверки
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const situations = [
         "1. Чтение сидя (книги, газеты, с экрана)",
@@ -63,35 +65,91 @@
 
     const qContainer = document.getElementById('questions-container');
     situations.forEach((text, index) => {
-        qContainer.innerHTML += `
-            <div class="question">
-                <div class="q-title">${text}</div>
-                <select id="q-${index}">
-                    <option value="0">0 баллов — Никогда не задремлю</option>
-                    <option value="1">1 балл — Небольшая вероятность задремать</option>
-                    <option value="2">2 балла — Умеренная вероятность задремать</option>
-                    <option value="3">3 балла — Высокая вероятность задремать</option>
-                </select>
-            </div>
-        `;
+        const qDiv = document.createElement('div');
+        qDiv.className = 'question';
+
+        const titleDiv = document.createElement('div');
+        titleDiv.className = 'q-title';
+        titleDiv.textContent = text;
+
+        const select = document.createElement('select');
+        select.id = `q-${index}`;
+
+        const options = [
+            { value: '0', label: '0 баллов — Никогда не задремлю' },
+            { value: '1', label: '1 балл — Небольшая вероятность задремать' },
+            { value: '2', label: '2 балла — Умеренная вероятность задремать' },
+            { value: '3', label: '3 балла — Высокая вероятность задремать' }
+        ];
+
+        options.forEach(opt => {
+            const optionEl = document.createElement('option');
+            optionEl.value = opt.value;
+            optionEl.textContent = opt.label;
+            select.appendChild(optionEl);
+        });
+
+        qDiv.appendChild(titleDiv);
+        qDiv.appendChild(select);
+        qContainer.appendChild(qDiv);
     });
 
+    function openCabinet(emailText) {
+        document.getElementById('user-email').textContent = emailText;
+        document.getElementById('cabinet-box').style.display = 'block';
+    }
+
     async function checkAuth() {
-        const { data, error } = await supabaseClient.auth.getUser();
-        if (error || !data.user) {
-            window.location.replace('index.html');
-        } else {
-            document.getElementById('user-email').innerText = data.user.email;
-            document.getElementById('cabinet-box').style.display = 'block';
+        try {
+            const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+            if (sessionError) {
+                console.error('Ошибка getSession:', sessionError);
+            }
+
+            let user = sessionData?.session?.user || null;
+
+            if (!user) {
+                const { data: userData, error: userError } = await supabaseClient.auth.getUser();
+                if (!userError && userData?.user) {
+                    user = userData.user;
+                }
+            }
+
+            if (user) {
+                openCabinet(user.email || 'Пользователь');
+                return;
+            }
+
+            if (REDIRECT_IF_UNAUTH) {
+                window.location.replace('index.html');
+            } else {
+                openCabinet('Гость (без сессии)');
+            }
+        } catch (err) {
+            console.error('Ошибка проверки авторизации:', err);
+            if (REDIRECT_IF_UNAUTH) {
+                window.location.replace('index.html');
+            } else {
+                openCabinet('Гость (ошибка проверки)');
+            }
         }
     }
+
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+        if (session?.user) {
+            openCabinet(session.user.email || 'Пользователь');
+        } else if (REDIRECT_IF_UNAUTH) {
+            window.location.replace('index.html');
+        }
+    });
 
     checkAuth();
 
     function calculateESS() {
         let total = 0;
         for (let i = 0; i < situations.length; i++) {
-            total += parseInt(document.getElementById(`q-${i}`).value);
+            const el = document.getElementById(`q-${i}`);
+            total += el ? parseInt(el.value, 10) || 0 : 0;
         }
 
         const resBox = document.getElementById('result-box');
@@ -126,7 +184,11 @@
         const btn = document.getElementById('btn-logout');
         btn.disabled = true;
         btn.innerText = 'Выходим...';
-        await supabaseClient.auth.signOut();
+        try {
+            await supabaseClient.auth.signOut();
+        } catch (err) {
+            console.error('Ошибка при выходе:', err);
+        }
         window.location.replace('index.html');
     }
 </script>
