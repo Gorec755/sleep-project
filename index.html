@@ -1,61 +1,181 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Вход в систему</title>
-    <script src="https://unpkg.com"></script>
-    <style>
-        body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .box { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 320px; text-align: center; }
-        input { width: 90%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; }
-        button { width: 97%; padding: 10px; margin-top: 10px; border: none; border-radius: 5px; font-size: 16px; cursor: pointer; color: white; transition: 0.2s; }
-        button:disabled { background: #999; cursor: not-allowed; opacity: 0.7; }
-        .btn-login { background: #007bff; }
-        .btn-login:hover:not(:disabled) { background: #0056b3; }
-        .btn-reg { background: #28a745; }
-        .btn-reg:hover:not(:disabled) { background: #1e7e34; }
-        #msg { margin-top: 15px; font-size: 14px; min-height: 20px; }
+  <meta charset="UTF-8">
+  <title>Вход в систему</title>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .box {
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      width: 320px;
+      text-align: center;
+    }
+    .box input {
+      width: 90%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+    .box button {
+      width: 97%;
+      padding: 10px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      cursor: pointer;
+      color: white;
+      transition: 0.2s;
+    }
+    .box button:disabled {
+      background: #999;
+      cursor: not-allowed;
+      opacity: 0.7;
+    }
+    .btn-login { background: #007bff; }
+    .btn-login:hover:not(:disabled) { background: #0056b3; }
+    .btn-reg { background: #28a745; }
+    .btn-reg:hover:not(:disabled) { background: #1e7e34; }
+    #msg { margin-top: 15px; font-size: 14px; min-height: 20px; }
 
-        .sleep-widget { position: fixed; right: 16px; bottom: 16px; width: 280px; max-width: calc(100vw - 32px); background: #fff; color: #18181b; border-radius: 12px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.14); border: 1px solid #e2e8f0; font-size: 13px; z-index: 9999; box-sizing: border-box; text-align: left; }
-        .sleep-widget__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-        .sleep-widget__title { font-size: 14px; font-weight: 700; margin: 0; }
-        .sleep-widget button.sleep-widget__toggle { width: auto; margin-top: 0; background: transparent; border: 1px solid #cbd5e1; color: #475569; border-radius: 6px; padding: 2px 8px; font-size: 12px; }
-        .sleep-widget__desc { display: block; margin: 0 0 8px; color: #52525b; font-size: 12px; line-height: 1.35; }
-        .sleep-widget textarea { width: 100%; min-height: 58px; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-family: inherit; box-sizing: border-box; resize: vertical; margin-bottom: 8px; }
-        .sleep-widget button.sleep-widget__btn { width: 100%; margin-top: 0; padding: 8px 12px; font-size: 13px; font-weight: 600; border: none; border-radius: 8px; background: #2563eb; color: #fff; }
-        .sleep-widget__result { margin-top: 10px; padding: 9px; border-radius: 8px; background: #eff6ff; font-size: 12px; line-height: 1.35; display: none; }
-        .sleep-widget.is-collapsed { width: auto; padding: 10px 12px; }
-        .sleep-widget.is-collapsed .sleep-widget__header { margin-bottom: 0; }
-        .sleep-widget.is-collapsed .sleep-widget__body { display: none; }
-    </style>
+    /* --- Стили виджета ИИ справа снизу --- */
+    #ai-widget {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 310px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+      border: 1px solid #e1e4e8;
+      overflow: hidden;
+      z-index: 1000;
+      font-size: 14px;
+    }
+    #ai-header {
+      background: #1a73e8;
+      color: white;
+      padding: 10px 14px;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    #ai-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #ai-chat {
+      max-height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+    .ai-msg {
+      padding: 8px 10px;
+      border-radius: 8px;
+      line-height: 1.35;
+      word-wrap: break-word;
+    }
+    .ai-msg.bot {
+      background: #f1f3f4;
+      color: #202124;
+      align-self: flex-start;
+    }
+    .ai-msg.user {
+      background: #e8f0fe;
+      color: #1967d2;
+      align-self: flex-end;
+    }
+    .ai-input-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    #ai-input {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+    #ai-input:focus {
+      border-color: #1a73e8;
+    }
+    #ai-send {
+      background: #1a73e8;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    #ai-send:hover {
+      background: #1557b0;
+    }
+    #ai-status {
+      font-size: 11px;
+      color: #666;
+      text-align: right;
+    }
+  </style>
 </head>
 <body>
 
-<div class="box">
+  <!-- Окно авторизации -->
+  <div class="box">
     <h2>Авторизация</h2>
     <input type="email" id="email" placeholder="Введите Email" autocomplete="email">
     <input type="password" id="password" placeholder="Пароль (минимум 6 символов)" autocomplete="current-password">
     <button class="btn-login" id="btn-login" onclick="login()">Войти</button>
     <button class="btn-reg" id="btn-reg" onclick="register()">Зарегистрироваться</button>
     <div id="msg"></div>
-</div>
+  </div>
 
-<aside class="sleep-widget" id="sleepWidget" aria-label="Проверка сонливости">
-    <div class="sleep-widget__header">
-        <h3 class="sleep-widget__title">💤 Сонливость</h3>
-        <button id="toggleWidgetBtn" class="sleep-widget__toggle" type="button" aria-expanded="true">Свернуть</button>
+  <!-- Виджет ИИ справа снизу -->
+  <div id="ai-widget">
+    <div id="ai-header" onclick="toggleAiWidget()">
+      <span>🤖 ИИ-помощник (оценка состояния)</span>
+      <span id="ai-toggle-icon">−</span>
     </div>
-    <div class="sleep-widget__body">
-        <label for="stateInput" class="sleep-widget__desc">Как ты себя сейчас чувствуешь?</label>
-        <textarea id="stateInput" placeholder="Глаза слипаются, зеваю..."></textarea>
-        <button id="checkBtn" class="sleep-widget__btn" type="button">Оценить</button>
-        <div id="resultBox" class="sleep-widget__result" role="status" aria-live="polite"></div>
+    <div id="ai-body">
+      <div id="ai-chat">
+        <div class="ai-msg bot">Опишите ваше состояние или проблему (например: «очень хочу спать», «глаза слипаются», «бодр и полон сил»). Я быстро определю ваш уровень!</div>
+      </div>
+      <div class="ai-input-row">
+        <input type="text" id="ai-input" placeholder="Напишите проблему..." autocomplete="off">
+        <button id="ai-send">Отправить</button>
+      </div>
+      <div id="ai-status">Режим: быстрый анализ (нейросеть грузится...)</div>
     </div>
-</aside>
+  </div>
 
-<script>
-    const SUPABASE_URL = 'https://supabase.co';
+  <!-- Логика Supabase (без изменений) -->
+  <script>
+    const SUPABASE_URL = 'https://dltknpobtepmejgvcqtz.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_vUTvW_zv7p2JINqY06Nx1w_YLrHtM7Q';
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -64,156 +184,147 @@
     const btnReg = document.getElementById('btn-reg');
 
     supabaseClient.auth.getUser().then(({ data, error }) => {
-        if (!error && data.user) {
-            window.location.replace('cabinet.html');
-        }
+      if (!error && data.user) {
+        window.location.replace('cabinet.html');
+      }
     });
 
     function setLoading(isLoading, text = '') {
-        btnLogin.disabled = isLoading;
-        btnReg.disabled = isLoading;
-        if (text) {
-            msgEl.style.color = '#333';
-            msgEl.innerText = text;
-        }
+      btnLogin.disabled = isLoading;
+      btnReg.disabled = isLoading;
+      if (text) {
+        msgEl.style.color = '#333';
+        msgEl.innerText = text;
+      }
     }
 
     function validateInputs(email, password) {
-        if (!email || !password) {
-            msgEl.style.color = 'red';
-            msgEl.innerText = 'Заполните все поля!';
-            return false;
-        }
-        if (password.length < 6) {
-            msgEl.style.color = 'red';
-            msgEl.innerText = 'Пароль должен быть не короче 6 символов!';
-            return false;
-        }
-        return true;
+      if (!email || !password) {
+        msgEl.style.color = 'red';
+        msgEl.innerText = 'Заполните все поля!';
+        return false;
+      }
+      if (password.length < 6) {
+        msgEl.style.color = 'red';
+        msgEl.innerText = 'Пароль должен быть не короче 6 символов!';
+        return false;
+      }
+      return true;
     }
 
     async function register() {
-        const email = document.getElementById('email').value.trim();
-        const password = document.getElementById('password').value;
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!validateInputs(email, password)) return;
 
-        if (!validateInputs(email, password)) return;
-        setLoading(true, 'Регистрация...');
+      setLoading(true, 'Регистрация...');
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
 
-        const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) {
+        setLoading(false);
+        msgEl.style.color = 'red';
+        msgEl.innerText = 'Ошибка: ' + error.message;
+        return;
+      }
 
-        if (error) {
-            setLoading(false);
-            msgEl.style.color = 'red';
-            msgEl.innerText = 'Ошибка: ' + error.message;
-            return;
-        }
-
-        if (data.session) {
-            msgEl.style.color = 'green';
-            msgEl.innerText = 'Успешно! Перенаправляем...';
-            window.location.replace('cabinet.html');
-        } else {
-            setLoading(false);
-            msgEl.style.color = 'green';
-            msgEl.innerText = 'Регистрация прошла! Проверьте почту для подтверждения.';
-        }
+      if (data.session) {
+        msgEl.style.color = 'green';
+        msgEl.innerText = 'Успешно! Перенаправляем...';
+        window.location.replace('cabinet.html');
+      } else {
+        setLoading(false);
+        msgEl.style.color = 'green';
+        msgEl.innerText = 'Регистрация прошла! Проверьте почту для подтверждения.';
+      }
     }
 
     async function login() {
-        const email = document.getElementById('email').value.trim();
-        const password = document.getElementById('password').value;
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!validateInputs(email, password)) return;
 
-        if (!validateInputs(email, password)) return;
-        setLoading(true, 'Проверка данных...');
+      setLoading(true, 'Проверка данных...');
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
 
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-
-        if (error) {
-            setLoading(false);
-            msgEl.style.color = 'red';
-            msgEl.innerText = 'Неверный логин или пароль!';
-        } else {
-            window.location.replace('cabinet.html');
-        }
+      if (error) {
+        setLoading(false);
+        msgEl.style.color = 'red';
+        msgEl.innerText = 'Неверный логин или пароль!';
+      } else {
+        window.location.replace('cabinet.html');
+      }
     }
 
     document.getElementById('password').addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') login();
+      if (e.key === 'Enter') login();
     });
 
-    const widgetEl = document.getElementById('sleepWidget');
-    const toggleBtn = document.getElementById('toggleWidgetBtn');
-    const inputEl = document.getElementById('stateInput');
-    const btnEl = document.getElementById('checkBtn');
-    const resultEl = document.getElementById('resultBox');
+    function toggleAiWidget() {
+      const body = document.getElementById('ai-body');
+      const icon = document.getElementById('ai-toggle-icon');
+      if (body.style.display === 'none') {
+        body.style.display = 'flex';
+        icon.innerText = '−';
+      } else {
+        body.style.display = 'none';
+        icon.innerText = '+';
+      }
+    }
+  </script>
 
-    const sleepyWords = ['спать', 'сон', 'сонлив', 'зева', 'глаза', 'слипа', 'устал', 'усталост', 'выруба', 'клонит', 'веки', 'туплю', 'разбит', 'ночь'];
-    const awakeWords = ['бодр', 'выспал', 'энерг', 'свеж', 'отличн', 'кофе', 'трениров', 'готов'];
+  <!-- Логика ИИ-виджета (мгновенный ответ + фоновая нейросеть) -->
+  <script type="module">
+    import { pipeline } from 'https://jsdelivr.net';
 
-    toggleBtn.addEventListener('click', () => {
-        const collapsed = widgetEl.classList.toggle('is-collapsed');
-        toggleBtn.textContent = collapsed ? 'Открыть' : 'Свернуть';
-        toggleBtn.setAttribute('aria-expanded', String(!collapsed));
-    });
+    const chatEl = document.getElementById('ai-chat');
+    const inputEl = document.getElementById('ai-input');
+    const sendBtn = document.getElementById('ai-send');
+    const statusEl = document.getElementById('ai-status');
 
     let classifier = null;
 
-    async function getClassifier() {
-        if (!classifier) {
-            const { pipeline } = await import('https://jsdelivr.net');
-            classifier = await pipeline('sentiment-analysis');
-        }
-        return classifier;
+    // Фоновая загрузка легкой нейросети для анализа тональности/состояния
+    (async () => {
+      try {
+        classifier = await pipeline('sentiment-analysis', 'Xenova/distilbert-base-uncased-finetuned-sst-2-english');
+        statusEl.innerText = 'Режим: ИИ-нейросеть активна';
+      } catch (e) {
+        statusEl.innerText = 'Режим: быстрый локальный анализатор';
+      }
+    })();
+
+    const highSleepWords = ['вырубает', 'засыпаю', 'слипаются', 'не спал', 'умираю', 'ноль сил', 'капец', 'очень устал', 'в хлам', 'сонный'];
+    const midSleepWords = ['устал', 'спать', 'зеваю', 'вялый', 'тяжело', 'утомился', 'лень', 'не выспался', 'слабость', 'скучно'];
+    const awakeWords = ['бодр', 'отлично', 'супер', 'выспался', 'энергия', 'хорошо', 'нормально', 'готов', 'свежий', 'класс'];
+
+    function addMessage(text, sender) {
+      const div = document.createElement('div');
+      div.className = `ai-msg ${sender}`;
+      div.innerHTML = text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
     }
 
-    function calculateDrowsiness(text, aiPrediction) {
-        const lower = text.toLowerCase();
-        let score = 45;
+    async function analyzeProblem() {
+      const text = inputEl.value.trim();
+      if (!text) return;
 
-        const confidence = Math.round((aiPrediction?.score || 0.5) * 30);
-        if (aiPrediction?.label === 'NEGATIVE') score += confidence;
-        else if (aiPrediction?.label === 'POSITIVE') score -= confidence;
+      addMessage(text, 'user');
+      inputEl.value = '';
 
-        for (const word of sleepyWords) {
-            if (lower.includes(word)) score += 18;
-        }
-        for (const word of awakeWords) {
-            if (lower.includes(word)) score -= 18;
-        }
+      const lower = text.toLowerCase();
+      let level = '';
+      let advice = '';
 
-        score = Math.max(0, Math.min(100, score));
-
-        if (score >= 70) {
-            return { score, level: 'Высокая сонливость', tip: 'Лучше сделать паузу, проветрить комнату или вздремнуть 15–20 мин.' };
-        }
-        if (score <= 35) {
-            return { score, level: 'Бодрое состояние', tip: 'Отличный настрой, можно продолжать дела.' };
-        }
-        return { score, level: 'Средняя сонливость', tip: 'Сделай короткую разминку или выпей воды.' };
-    }
-
-    btnEl.addEventListener('click', async () => {
-        const text = inputEl.value.trim();
-        if (!text) {
-            resultEl.style.display = 'block';
-            resultEl.textContent = 'Напиши пару слов о своём состоянии.';
-            return;
-        }
-
-        btnEl.disabled = true;
-        resultEl.style.display = 'block';
-        resultEl.textContent = 'Считаю...';
-
-        let aiOut = null;
-        try {
-            const model = await Promise.race([
-                getClassifier(),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))
-            ]);
-            [aiOut] = await model(text);
-        } catch (_) {}
-
-        const { score, level, tip } = calculateDrowsiness(text, aiOut);
-        resultEl.innerHTML = '<strong>' + level + ' (' + score + '%)</strong><br>' + tip;
-        btnEl.disabled = false;
+      // 1. Быстрая оценка по ключевым словам
+      if (highSleepWords.some(w => lower.includes(w))) {
+        level = '🔴 Высокий уровень (Критическая усталость / сонливость)';
+        advice = 'Рекомендуется сделать перерыв, умыться прохладной водой или поспать хотя бы 20 минут.';
+      } else if (midSleepWords.some(w => lower.includes(w))) {
+        level = '🟡 Средний уровень (Умеренная усталость)';
+        advice = 'Стоит проветрить комнату, выпить стакан воды и сделать легкую разминку.';
+      } else if (awakeWords.some(w => lower.includes(w))) {
+        level = '🟢 Низкий уровень (Вы бодры и в норме)';
+        advice = 'Отличное состояние для работы или учебы!';
+      } else if (classifier) {
 
