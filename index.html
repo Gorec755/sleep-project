@@ -55,6 +55,27 @@
             background: #c82333;
         }
 
+        .btn-login-link {
+            padding: 8px 14px;
+            border-radius: 6px;
+            background: #007bff;
+            color: white;
+            text-decoration: none;
+            font-size: 14px;
+            display: inline-block;
+        }
+
+        .notice-banner {
+            background: #fff9e6;
+            border: 1px solid #ffe08a;
+            color: #664d03;
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            display: none;
+        }
+
         h1 {
             font-size: 22px;
             margin: 0 0 10px 0;
@@ -262,9 +283,14 @@
             Пользователь: <strong id="user-email">Загрузка...</strong>
         </div>
 
-        <button class="btn-logout" id="btn-logout" onclick="logout()">
-            Выйти
-        </button>
+        <div>
+            <a class="btn-login-link" id="btn-login-link" href="index.html" style="display:none;">Войти</a>
+            <button class="btn-logout" id="btn-logout" onclick="logout()">Выйти</button>
+        </div>
+    </div>
+
+    <div class="notice-banner" id="auth-notice">
+        Активная сессия Supabase не найдена. Вы можете пройти тест в режиме просмотра или войти через <strong>index.html</strong>.
     </div>
 
     <h1>
@@ -295,11 +321,6 @@
     const SUPABASE_URL = 'https://dltknpobtepmejgvcqtz.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_vUTvW_zv7p2JINqY06Nx1w_YLrHtM7Q';
 
-    const supabaseClient = supabase.createClient(
-        SUPABASE_URL,
-        SUPABASE_KEY
-    );
-
     const situations = [
         "1. Чтение сидя (книги, газеты, с экрана)",
         "2. Просмотр телевизора или видео",
@@ -314,30 +335,93 @@
     const qContainer = document.getElementById('questions-container');
 
     situations.forEach((text, index) => {
-        qContainer.innerHTML += `
-            <div class="question">
-                <div class="q-title">${text}</div>
+        const qDiv = document.createElement('div');
+        qDiv.className = 'question';
 
-                <select id="q-${index}">
-                    <option value="0">0 баллов — Никогда не задремлю</option>
-                    <option value="1">1 балл — Небольшая вероятность задремать</option>
-                    <option value="2">2 балла — Умеренная вероятность задремать</option>
-                    <option value="3">3 балла — Высокая вероятность задремать</option>
-                </select>
-            </div>
-        `;
+        const titleDiv = document.createElement('div');
+        titleDiv.className = 'q-title';
+        titleDiv.textContent = text;
+
+        const select = document.createElement('select');
+        select.id = `q-${index}`;
+
+        const options = [
+            { value: '0', label: '0 баллов — Никогда не задремлю' },
+            { value: '1', label: '1 балл — Небольшая вероятность задремать' },
+            { value: '2', label: '2 балла — Умеренная вероятность задремать' },
+            { value: '3', label: '3 балла — Высокая вероятность задремать' }
+        ];
+
+        options.forEach(opt => {
+            const optionEl = document.createElement('option');
+            optionEl.value = opt.value;
+            optionEl.textContent = opt.label;
+            select.appendChild(optionEl);
+        });
+
+        qDiv.appendChild(titleDiv);
+        qDiv.appendChild(select);
+        qContainer.appendChild(qDiv);
     });
 
-    async function checkAuth() {
-        const { data, error } = await supabaseClient.auth.getUser();
+    let supabaseClient = null;
+    try {
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        }
+    } catch (e) {
+        console.error('Ошибка инициализации Supabase:', e);
+    }
 
-        if (error || !data.user) {
-            window.location.replace('index.html');
+    function showCabinet({ email, isAuthenticated }) {
+        const cabinetBox = document.getElementById('cabinet-box');
+        const userEmailEl = document.getElementById('user-email');
+        const logoutBtn = document.getElementById('btn-logout');
+        const loginLink = document.getElementById('btn-login-link');
+        const noticeEl = document.getElementById('auth-notice');
+
+        cabinetBox.style.display = 'block';
+        userEmailEl.textContent = email;
+
+        if (isAuthenticated) {
+            logoutBtn.style.display = 'inline-block';
+            loginLink.style.display = 'none';
+            noticeEl.style.display = 'none';
         } else {
-            document.getElementById('user-email').innerText =
-                data.user.email;
+            logoutBtn.style.display = 'none';
+            loginLink.style.display = 'inline-block';
+            noticeEl.style.display = 'block';
+        }
+    }
 
-            document.getElementById('cabinet-box').style.display = 'block';
+    async function checkAuth() {
+        // Если нужен строгий редирект на index.html при отсутствии сессии —
+        // раскомментируйте две строки ниже, но запускайте проект через локальный сервер (например, Live Server в VS Code).
+        const strictRedirect = false;
+
+        if (!supabaseClient) {
+            showCabinet({ email: 'Гость (офлайн / без клиента)', isAuthenticated: false });
+            return;
+        }
+
+        try {
+            const { data, error } = await supabaseClient.auth.getUser();
+
+            if (error || !data || !data.user) {
+                if (strictRedirect && window.location.protocol !== 'file:') {
+                    window.location.replace('index.html');
+                    return;
+                }
+                showCabinet({ email: 'Гость (не авторизован)', isAuthenticated: false });
+            } else {
+                showCabinet({
+                    email: data.user.email || 'Пользователь',
+                    isAuthenticated: true
+                });
+            }
+        } catch (err) {
+            console.error('Ошибка проверки авторизации:', err);
+            showCabinet({ email: 'Гость', isAuthenticated: false });
         }
     }
 
@@ -347,9 +431,8 @@
         let total = 0;
 
         for (let i = 0; i < situations.length; i++) {
-            total += parseInt(
-               document.getElementById(`q-${i}`).value
-            );
+            const el = document.getElementById(`q-${i}`);
+            total += el ? parseInt(el.value, 10) || 0 : 0;
         }
 
         const resBox = document.getElementById('result-box');
@@ -357,34 +440,26 @@
         const scoreText = document.getElementById('score-text');
 
         resBox.style.display = 'block';
-
         scoreNum.innerText = `Ваш результат: ${total} из 24 баллов`;
 
         if (total <= 5) {
             resBox.style.borderLeftColor = '#28a745';
             resBox.style.background = '#eafaf1';
-
             scoreText.innerText =
                 'Низкая (нормальная) дневная сонливость. Режим сна и бодрствования в пределах нормы.';
-
         } else if (total <= 10) {
             resBox.style.borderLeftColor = '#17a2b8';
             resBox.style.background = '#e8f6f8';
-
             scoreText.innerText =
                 'Повышенная нормальная дневная сонливость. Рекомендуется обратить внимание на гигиену сна и режим отдыха.';
-
         } else if (total <= 15) {
             resBox.style.borderLeftColor = '#ffc107';
             resBox.style.background = '#fff9e6';
-
             scoreText.innerText =
                 'Умеренная патологическая дневная сонливость. Возможен хронический недосып или переутомление.';
-
         } else {
             resBox.style.borderLeftColor = '#dc3545';
             resBox.style.background = '#fdecea';
-
             scoreText.innerText =
                 'Выраженная (тяжелая) дневная сонливость. Рекомендуется консультация специалиста (сомнолога или невролога).';
         }
@@ -394,16 +469,20 @@
 
     async function logout() {
         const btn = document.getElementById('btn-logout');
-
         btn.disabled = true;
         btn.innerText = 'Выходим...';
 
-        await supabaseClient.auth.signOut();
+        try {
+            if (supabaseClient) {
+                await supabaseClient.auth.signOut();
+            }
+        } catch (e) {
+            console.error('Ошибка при выходе:', e);
+        }
 
-        window.location.replace('index.html');
+        window.location.href = 'index.html';
     }
 </script>
-
 
 <!-- ИИ-КОНСУЛЬТАНТ -->
 
@@ -415,7 +494,6 @@
 
     <div id="ess-ai-header">
         <span>✦ Консультант по сонливости</span>
-
         <button id="ess-ai-close" type="button">×</button>
     </div>
 
@@ -438,7 +516,6 @@
             placeholder="Опишите своё состояние..."
             maxlength="1000"
         >
-
         <button id="ess-ai-send" type="button">➤</button>
     </div>
 
@@ -446,7 +523,6 @@
 
 <script>
 (function () {
-
     const button = document.getElementById('ess-ai-button');
     const chat = document.getElementById('ess-ai-chat');
     const close = document.getElementById('ess-ai-close');
@@ -467,16 +543,13 @@
 
     function addMessage(text, type) {
         const div = document.createElement('div');
-
         div.className = 'ess-ai-message ess-ai-' + type;
         div.textContent = text;
-
         messages.appendChild(div);
         messages.scrollTop = messages.scrollHeight;
     }
 
     function analyzeText(text) {
-
         const t = text.toLowerCase();
 
         if (t.trim().length < 15) {
@@ -537,10 +610,7 @@
             /иногда|редко|изредка/.test(t);
 
         if (frequent) score += 2;
-
-        if (occasional) {
-            score = Math.max(0, score - 1);
-        }
+        if (occasional) score = Math.max(0, score - 1);
 
         const driving =
             /за рулем|за рулём|вождение|во время вождения/.test(t);
@@ -548,19 +618,14 @@
         let result = '';
 
         if (score >= 7) {
-
             result =
                 'Предварительная оценка: ВЫРАЖЕННАЯ СОНЛИВОСТЬ.\n\n' +
                 'В вашем описании обнаружено несколько признаков повышенной дневной сонливости. Рекомендуется пройти шкалу Эпворта ESS и обратиться к врачу для выяснения причин.';
-
         } else if (score >= 3) {
-
             result =
                 'Предварительная оценка: ВОЗМОЖНА ПОВЫШЕННАЯ СОНЛИВОСТЬ.\n\n' +
                 'Ваше описание содержит признаки усталости или дневной сонливости. Обратите внимание на качество сна и пройдите тест ESS для более структурированной оценки.';
-
         } else {
-
             result =
                 'Предварительная оценка: НЕВЫРАЖЕННАЯ СОНЛИВОСТЬ.\n\n' +
                 'В вашем сообщении мало признаков выраженной дневной сонливости. Однако это не исключает нарушений сна. Для более точной оценки пройдите тест ESS.';
@@ -578,17 +643,13 @@
     }
 
     function sendMessage() {
-
         const text = input.value.trim();
-
         if (!text) return;
 
         addMessage(text, 'user');
-
         input.value = '';
 
         const answer = analyzeText(text);
-
         addMessage(answer, 'bot');
     }
 
@@ -599,7 +660,6 @@
             sendMessage();
         }
     });
-
 })();
 </script>
 
