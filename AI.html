@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Виджет сонливости</title>
+  <style>
+    /* Сам виджет закреплён в правом нижнем углу */
+    .sleep-widget {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: 280px;
+      max-width: calc(100vw - 32px);
+      background: #ffffff;
+      color: #18181b;
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      border: 1px solid #e2e8f0;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      z-index: 9999;
+      box-sizing: border-box;
+    }
+
+    .sleep-widget__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .sleep-widget__title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .sleep-widget__toggle {
+      background: transparent;
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .sleep-widget__desc {
+      margin: 0 0 8px;
+      color: #52525b;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .sleep-widget textarea {
+      width: 100%;
+      min-height: 58px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 13px;
+      font-family: inherit;
+      box-sizing: border-box;
+      resize: vertical;
+      margin-bottom: 8px;
+    }
+
+    .sleep-widget__btn {
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .sleep-widget__btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .sleep-widget__result {
+      margin-top: 10px;
+      padding: 9px;
+      border-radius: 8px;
+      background: #eff6ff;
+      font-size: 12px;
+      line-height: 1.35;
+      display: none;
+    }
+
+    /* Свёрнутое состояние */
+    .sleep-widget.is-collapsed {
+      width: auto;
+      padding: 10px 12px;
+    }
+
+    .sleep-widget.is-collapsed .sleep-widget__header {
+      margin-bottom: 0;
+    }
+
+    .sleep-widget.is-collapsed .sleep-widget__body {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <aside class="sleep-widget" id="sleepWidget" aria-label="Проверка сонливости">
+    <div class="sleep-widget__header">
+      <h3 class="sleep-widget__title">💤 Сонливость</h3>
+      <button id="toggleWidgetBtn" class="sleep-widget__toggle" type="button" aria-expanded="true">
+        Свернуть
+      </button>
+    </div>
+
+    <div class="sleep-widget__body">
+      <label for="stateInput" class="sleep-widget__desc">Как ты себя сейчас чувствуешь?</label>
+      <textarea id="stateInput" placeholder="Глаза слипаются, зеваю..."></textarea>
+      <button id="checkBtn" class="sleep-widget__btn" type="button">Оценить</button>
+      <div id="resultBox" class="sleep-widget__result" role="status" aria-live="polite"></div>
+    </div>
+  </aside>
+
+  <script type="module">
+    import { pipeline } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3';
+
+    const widgetEl = document.getElementById('sleepWidget');
+    const toggleBtn = document.getElementById('toggleWidgetBtn');
+    const inputEl = document.getElementById('stateInput');
+    const btnEl = document.getElementById('checkBtn');
+    const resultEl = document.getElementById('resultBox');
+
+    let classifier = null;
+
+    // Сворачивание/разворачивание виджета
+    toggleBtn.addEventListener('click', () => {
+      const collapsed = widgetEl.classList.toggle('is-collapsed');
+      toggleBtn.textContent = collapsed ? 'Открыть' : 'Свернуть';
+      toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    });
+
+    const sleepyWords = [
+      'спать', 'сон', 'сонлив', 'зева', 'глаза', 'слипа', 'устал',
+      'усталост', 'выруба', 'клонит', 'веки', 'туплю', 'разбит', 'ночь'
+    ];
+    const awakeWords = [
+      'бодр', 'выспал', 'энерг', 'свеж', 'отличн', 'кофе', 'трениров', 'готов'
+    ];
+
+    async function getClassifier() {
+      if (!classifier) {
+        resultEl.style.display = 'block';
+        resultEl.textContent = 'Первый запуск: загружаю модель (пару секунд)...';
+        classifier = await pipeline('sentiment-analysis');
+      }
+      return classifier;
+    }
+
+    function calculateDrowsiness(text, aiPrediction) {
+      const lower = text.toLowerCase();
+      let score = 45;
+
+      const confidence = Math.round((aiPrediction?.score || 0.5) * 30);
+      if (aiPrediction?.label === 'NEGATIVE') {
+        score += confidence;
+      } else if (aiPrediction?.label === 'POSITIVE') {
+        score -= confidence;
+      }
+
+      for (const word of sleepyWords) {
+        if (lower.includes(word)) score += 18;
+      }
+      for (const word of awakeWords) {
+        if (lower.includes(word)) score -= 18;
+      }
+
+      score = Math.max(0, Math.min(100, score));
+
+      let level = 'Средняя сонливость';
+      let tip = 'Сделай короткую разминку или выпей воды.';
+
+      if (score >= 70) {
+        level = 'Высокая сонливость';
+        tip = 'Лучше сделать паузу, проветрить комнату или вздремнуть 15–20 мин.';
+      } else if (score <= 35) {
+        level = 'Бодрое состояние';
+        tip = 'Отличный настрой, можно продолжать дела.';
+      }
+
+      return { score, level, tip };
+    }
+
+    btnEl.addEventListener('click', async () => {
+      const text = inputEl.value.trim();
+      if (!text) {
+        resultEl.style.display = 'block';
+        resultEl.textContent = 'Напиши пару слов о своём состоянии.';
+        return;
+      }
+
+      btnEl.disabled = true;
+      try {
+        const model = await getClassifier();
+        const [aiOut] = await model(text);
+        const { score, level, tip } = calculateDrowsiness(text, aiOut);
+
+        resultEl.style.display = 'block';
+        resultEl.innerHTML = `
+          <strong>${level} (${score}%)</strong><br />
+          <span>${tip}</span>
+        `;
+      } catch (err) {
+        resultEl.style.display = 'block';
+        resultEl.textContent = 'Не удалось запустить модель. Проверь интернет.';
+        console.error(err);
+      } finally {
+        btnEl.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
